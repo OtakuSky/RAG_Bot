@@ -1,0 +1,12 @@
+ollama
+langchain-ollama
+langchain-core
+# Ragas evaluation (for eval_rag.py)
+ragas
+datasets
+pandas
+# Hybrid search: BM25 keyword search
+rank-bm25
+# Cross-encoder re-ranking
+sentence-transformers
+numpy
