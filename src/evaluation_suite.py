@@ -30,7 +30,7 @@ try:
     from config import LLM_MODEL, EMBEDDING_MODEL
 except ImportError:
     LLM_MODEL = "llama3.1"
-    EMBEDDING_MODEL = "nomic-embed-text"
+    EMBEDDING_MODEL = "snowflake-arctic-embed"
 
 
 def get_ragas_llm(model_name: Optional[str] = None):

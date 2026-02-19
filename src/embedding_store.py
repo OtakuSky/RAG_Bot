@@ -17,7 +17,7 @@ try:
 except ImportError:
     EMBEDDING_MODEL = "snowflake-arctic-embed"
     TOP_K = 6
-    HYBRID_SEARCH_ALPHA = 0.5  # 0.7 = 70% vector, 30% BM25
+    HYBRID_SEARCH_ALPHA = 0.7  # 0.7 = 70% vector, 30% BM25
     RERANK_TOP_K = 20
     RERANK_FINAL_K = 6  # Defaults to TOP_K value
 

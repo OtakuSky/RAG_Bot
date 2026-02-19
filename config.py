@@ -13,7 +13,7 @@ _BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("RAG_DATA_DIR", _BASE_DIR / "data"))
 
 # Embedding model (Ollama)
-EMBEDDING_MODEL = os.environ.get("RAG_EMBEDDING_MODEL", "nomic-embed-text")
+EMBEDDING_MODEL = os.environ.get("RAG_EMBEDDING_MODEL", "snowflake-arctic-embed")
 
 # LLM model for all agents (via llm_handler.LocalAI)
 LLM_MODEL = os.environ.get("RAG_LLM_MODEL", "llama3.1")

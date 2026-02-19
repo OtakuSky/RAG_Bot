@@ -30,36 +30,79 @@ The corpus includes four sample contracts. The system answers only from provided
 
 The system uses a **multi-agent pipeline** with clear separation of responsibilities:
 
-1. **Query Understanding Agent** – Classifies intent (factual / risk / cross-document / summarization) and refines the query for retrieval. Uses conversation history for follow-up questions.
-2. **Retrieval** – Hybrid search (vector + BM25), cross-encoder re-ranking, optional metadata filtering. Returns top-k chunks with parent context for hierarchical RAG.
+1. **Query Understanding Agent** – Classifies intent (factual / risk / cross-document / summarization), extracts target document, refines the query (BM25 + HyDE) for retrieval.
+2. **Retrieval** – Hybrid search (vector + BM25), HyDE for semantic search, cross-encoder re-ranking, optional document filtering. Returns top-k chunks with parent context for hierarchical RAG.
 3. **Answer Synthesis Agent** – Produces an answer using only the retrieved context and cites document/section for each claim.
 4. **Hallucination Grader (CRAG)** – Verifies claims against retrieved text; on hallucination, triggers one retry with a refined query.
 5. **Risk Flagging Agent** – Identifies legal risks (liability, termination, confidentiality, indemnification, compliance) with references.
 6. **Contradiction Detection Agent** – Finds pairwise conflicts across documents (e.g., different retention periods).
 
+### Pipeline Flow (ASCII – visible in all viewers)
+
+```
+  User Query + Conversation History
+            |
+            v
+  +---------------------------+
+  | Query Understanding Agent |
+  | intent, target_doc,       |
+  | refined_query, HyDE       |
+  +---------------------------+
+            |
+            v
+  +---------------------------+
+  | Retrieval                 |
+  | Vector Store (HyDE) + BM25|
+  | + Cross-encoder re-rank   |
+  +---------------------------+
+            |
+            v
+  +---------------------------+
+  | Answer Synthesis Agent    |
+  +---------------------------+
+            |
+            v
+  +---------------------------+
+  | Hallucination Grader      |----(if hallucination)----> retry retrieval
+  +---------------------------+
+            |
+            v
+  +---------------------------+
+  | Risk + Contradiction      |
+  +---------------------------+
+            |
+            v
+  Answer | References | Risks | Contradictions
+```
+
+### Mermaid Diagram (GitHub, etc.)
+
 ```mermaid
-flowchart LR
-  subgraph input [Input]
-    User[User Query]
-    History[Conversation History]
+flowchart TB
+  subgraph Input
+    U[User Query]
+    H[Conversation History]
   end
-  subgraph agents [Agents]
+  subgraph Pipeline
     QA[Query Understanding Agent]
-    Retriever[Retrieval]
-    Synthesis[Answer Synthesis Agent]
-    Risk[Risk Flagging Agent]
+    RET[Retrieval: Vector + BM25 + Rerank]
+    SYN[Answer Synthesis Agent]
+    HG[Hallucination Grader]
+    RF[Risk + Contradiction]
   end
-  subgraph store [Store]
+  subgraph Store
     VS[Vector Store]
   end
-  User --> QA
-  History --> QA
-  QA --> Retriever
-  Retriever --> VS
-  VS --> Synthesis
-  Retriever --> Synthesis
-  Synthesis --> Risk
-  Risk --> Output[Answer + Refs + Risk Flags]
+  U --> QA
+  H --> QA
+  QA --> RET
+  RET --> VS
+  VS --> RET
+  RET --> SYN
+  SYN --> HG
+  HG -->|OK| RF
+  HG -->|retry| RET
+  RF --> OUT[Answer, Refs, Risks, Contradictions]
 ```
 
 All LLM calls go through **src.llm_handler.LocalAI** (Ollama). No other LLM client is used.
@@ -86,6 +129,7 @@ Pull the required Ollama models:
 
 ```bash
 ollama pull nomic-embed-text
+ollama pull snowflake-arctic-embed
 ollama pull llama3.1
 ```
 
@@ -216,5 +260,22 @@ Identifies pairwise contradictions across documents (e.g., NDA says "confidentia
 
 - **Evaluation**: No gold standard labels; metrics are citation presence and keyword relevance on a small query set. Suited for regression and sanity checks, not full correctness scoring.
 - **Corpus**: Only four sample contracts; scaling to large document sets would require persistence (e.g. a real vector DB).
-- **Conversation context**: Agents receive only the last 4 messages (2 turns) per query, even though the console stores up to 5 turns.
+- **Conversation context**: Agents receive only the last x messages (2 turns) per query, even though the console stores up to 5 turns.
 - **Out of scope**: The system does not draft new contracts or give formal legal advice; it only answers from the provided documents.
+- Only support for txt input files
+- **No User Query Filteration** : It does not check foor any jail breaking, prompt injection attempts. Assumes questions asked is related to teh documents
+
+
+The Final Presentation Story (3-Step Evolution)
+1. Phase 1: The Baseline Bottleneck
+
+"Initial baseline using standard flat chunking and general-purpose nomic embeddings resulted in a Context Precision bottleneck (0.49). The vector model struggled to differentiate between similar boilerplate clauses across different legal contracts."
+
+2. Phase 2: Agentic Reasoning (The Logic Upgrade)
+
+"First upgraded the system's logic by replacing hardcoded routing with an LLM-driven Query Agent. By using strict XML-structured prompts and generating hypothetical legal clauses (HyDE) to search by intent, I saw a massive jump in Answer Relevancy."
+
+3. Phase 3: Data & Engine Polish (The Final Upgrade)
+
+To solve the precision bottleneck, I implemented final architectural change: Sliding-Window Overlap Chunking combined with snowflake-arctic-embed. By preserving paragraph context and using an enterprise-optimized embedding model, i drove Context Precision up past 0.61 and finalized our Answer Relevancy at an outstanding 0.86.
+
