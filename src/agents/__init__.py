@@ -1,10 +1,12 @@
-"""Agents for query understanding, answer synthesis, risk flagging, hallucination grading, and contradiction detection."""
+"""LangChain-native agents (LCEL, ChatOllama). Query understanding, synthesis, risk, hallucination grading, contradiction detection."""
 
-from .query_agent import query_understanding
-from .synthesis_agent import synthesize_answer
-from .risk_agent import flag_risks
-from .hallucination_grader import grade_hallucination
-from .contradiction_agent import detect_contradictions
+from src.agents_langchain import (
+    query_understanding,
+    synthesize_answer,
+    flag_risks,
+    grade_hallucination,
+    detect_contradictions,
+)
 
 __all__ = [
     "query_understanding",

@@ -2,10 +2,12 @@
 Hierarchical section/clause-based chunking for legal contracts.
 Creates parent-child relationships: small child chunks for precise retrieval,
 larger parent sections for full legal context. Includes semantic overlap and metadata injection.
+Returns langchain_core.documents.Document objects.
 """
 
 import re
-from typing import List, Dict, Any
+from typing import List
+from langchain_core.documents import Document
 
 try:
     from config import CHUNK_MIN_CHARS, CHUNK_MAX_CHARS, HIERARCHICAL_CHILD_MAX_CHARS
@@ -20,11 +22,12 @@ CHUNK_OVERLAP = 100
 # Match lines that start with a number and period (section header)
 SECTION_PATTERN = re.compile(r"^(\d+)\.\s+(.+)$", re.MULTILINE)
 
-def chunk_document(raw_text: str, document_id: str, hierarchical: bool = True) -> List[Dict[str, Any]]:
+def chunk_document(raw_text: str, document_id: str, hierarchical: bool = True) -> List[Document]:
     """
     Split a single document into hierarchical chunks (parent-child) with metadata.
+    Returns List[Document] (langchain_core.documents.Document).
     """
-    chunks: List[Dict[str, Any]] = []
+    chunks: List[Document] = []
     lines = raw_text.split("\n")
     i = 0
     
@@ -60,15 +63,15 @@ def chunk_document(raw_text: str, document_id: str, hierarchical: bool = True) -
             context_header = f"[Document: {contract_title} | Section: {section_num}. {section_title}]\n"
             parent_text = context_header + parent_raw
             
-            parent_chunk = {
-                "text": parent_text,
+            metadata = {
                 "document_id": document_id,
                 "section_number": section_num,
                 "section_title": section_title,
-                "parent_text": "",  # Parents don't have parents
+                "parent_text": "",
                 "chunk_type": "parent",
             }
-            
+            parent_chunk = Document(page_content=parent_text, metadata=metadata)
+
             if len(parent_raw) <= HIERARCHICAL_CHILD_MAX_CHARS:
                 chunks.append(parent_chunk)
             else:
@@ -88,7 +91,7 @@ def _create_child_chunks(
     section_title: str,
     contract_title: str,
     full_parent_text: str
-) -> List[Dict[str, Any]]:
+) -> List[Document]:
     """
     Split a parent section into smaller child chunks with overlap and metadata injection.
     """
@@ -108,15 +111,16 @@ def _create_child_chunks(
             # --- METADATA INJECTION FOR EMBEDDING ---
             # This makes the vector search highly accurate
             child_text = f"[Source: {contract_title} - {section_number}. {section_title}]\n{child_raw}"
-            
-            children.append({
-                "text": child_text,
-                "document_id": document_id,
-                "section_number": section_number,
-                "section_title": section_title,
-                "parent_text": full_parent_text, 
-                "chunk_type": "child",
-            })
+            children.append(Document(
+                page_content=child_text,
+                metadata={
+                    "document_id": document_id,
+                    "section_number": section_number,
+                    "section_title": section_title,
+                    "parent_text": full_parent_text,
+                    "chunk_type": "child",
+                },
+            ))
             
             # Implement overlap: Keep the last paragraph of the previous chunk if it fits
             overlap_para = current_chunk_paras[-1]
@@ -134,21 +138,22 @@ def _create_child_chunks(
     if current_chunk_paras:
         child_raw = "\n\n".join(current_chunk_paras)
         child_text = f"[Source: {contract_title} - {section_number}. {section_title}]\n{child_raw}"
-        
         if len(child_raw) >= CHUNK_MIN_CHARS:
-            children.append({
-                "text": child_text,
-                "document_id": document_id,
-                "section_number": section_number,
-                "section_title": section_title,
-                "parent_text": full_parent_text,
-                "chunk_type": "child",
-            })
+            children.append(Document(
+                page_content=child_text,
+                metadata={
+                    "document_id": document_id,
+                    "section_number": section_number,
+                    "section_title": section_title,
+                    "parent_text": full_parent_text,
+                    "chunk_type": "child",
+                },
+            ))
     
     return children
 
-def chunk_all_documents(documents: List[tuple], hierarchical: bool = True) -> List[Dict[str, Any]]:
-    all_chunks: List[Dict[str, Any]] = []
+def chunk_all_documents(documents: List[tuple], hierarchical: bool = True) -> List[Document]:
+    all_chunks: List[Document] = []
     for raw_text, doc_id in documents:
         all_chunks.extend(chunk_document(raw_text, doc_id, hierarchical=hierarchical))
     return all_chunks

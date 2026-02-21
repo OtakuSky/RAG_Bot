@@ -1,6 +1,8 @@
 ollama
+langchain
 langchain-ollama
 langchain-core
+langchain-community
 # Ragas evaluation (for eval_rag.py)
 ragas
 datasets
